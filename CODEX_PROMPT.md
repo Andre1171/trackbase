@@ -1,6 +1,6 @@
 # Prompt to give Codex
 
-I have a personal offline-first fitness PWA called RepFuel. Please read the existing HTML/CSS/JavaScript source before editing anything. It has two modules: (1) a calorie and protein tracker with only my own saved foods plus quick entries, and (2) a strength-training log with only my own exercises, workouts, sets, reps, progressive overload targets, and PR estimates.
+I have a personal offline-first fitness PWA called trackbase. Please read the existing HTML/CSS/JavaScript source before editing anything. It has two modules: (1) a calorie and protein tracker with only my own saved foods plus quick entries, and (2) a strength-training log with only my own exercises, workouts, sets, reps, progressive overload targets, and PR estimates.
 
 Please help maintain and incrementally extend it while preserving these constraints:
 
@@ -10,9 +10,9 @@ Please help maintain and incrementally extend it while preserving these constrai
 4. The app must work offline after installation on a Samsung Android phone, with a responsive touch-friendly UI.
 5. Backward compatibility with existing backups is critical. For data schema changes, implement and test migrations instead of silently resetting user data.
 6. Use no subscription-based APIs, paid components or unnecessary dependencies.
-7. Exercise recommendations use per-exercise rep ranges, user-set weight increments and previous completed working sets. Display the rationale and let users override any proposed weight.
+7. Exercise records contain identity, primary muscle-group category, and recommendation-rounding equipment category only. Planned sets and rep ranges belong to workout-template exercise configurations; do not derive progression from legacy exercise-level targets.
 8. Keep separate modes for saved-food entries and one-day quick entries.
 9. Add automated tests for the calculations and important logging flows.
 10. After code changes, explain exactly how to redeploy and update the service worker cache version.
 
-First, inspect the code and provide a short technical summary. Then suggest the most valuable *single* improvement for a closer Strong-style training workflow (e.g., named workout templates, rest timer, warm-up sets, exercise history, or progress charts). Implement it only when I ask you to.
+First, inspect the code and provide a short technical summary. Then suggest the most valuable *single* improvement for the current Strong-style training workflow (e.g., rest timer, warm-up-set controls, exercise-history charts, or editing completed workouts). Implement it only when I ask you to.

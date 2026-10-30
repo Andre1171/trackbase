@@ -4,17 +4,19 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0b1420">
-  <meta name="description" content="RepFuel: your private offline nutrition and strength tracker.">
-  <link rel="icon" type="image/png" href="./icons/icon-192.png">
-  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <meta name="description" content="trackbase: your private offline nutrition and strength tracker.">
+  <link rel="icon" type="image/png" href="./icon-192.png">
+  <link rel="apple-touch-icon" href="./icon-192.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="stylesheet" href="./styles.css">
-  <title>RepFuel · Personal fitness tracker</title>
+  <link rel="stylesheet" href="./workout.css">
+  <link rel="stylesheet" href="./charts.css">
+  <title>trackbase · Personal fitness tracker</title>
 </head>
 <body>
   <div class="app-shell">
     <header class="topbar">
-      <div class="brand"><span class="brand-mark">R<span>+</span></span><span>RepFuel</span></div>
+      <div class="brand"><img class="brand-logo" src="./logo.png" width="1254" height="1254" alt="" aria-hidden="true"><span>trackbase</span></div>
       <span class="private-tag"><span class="private-dot"></span> Private · on-device</span>
     </header>
     <main id="main" tabindex="-1" aria-live="polite"></main>
@@ -25,7 +27,10 @@
       <button type="button" data-tab="library" class="nav-item" aria-label="Library"><span aria-hidden="true">▦</span><small>Library</small></button>
       <button type="button" data-tab="settings" class="nav-item" aria-label="Settings"><span aria-hidden="true">⚙</span><small>Settings</small></button>
     </nav>
+    <button type="button" id="minimized-workout" class="minimized-workout" data-action="resume-workout" aria-label="Resume active workout" hidden></button>
   </div>
+  <section id="workout-view" class="workout-view" aria-label="Active workout" hidden></section>
+  <section id="exercise-detail-view" class="exercise-detail-view" aria-label="Exercise details" hidden></section>
   <dialog id="dialog" aria-label="Edit details"><div id="dialog-content"></div></dialog>
   <div id="toast" role="status" aria-live="polite"></div>
   <script src="./app.js" defer></script>

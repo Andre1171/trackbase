@@ -1,11 +1,11 @@
-# RepFuel · Personal fitness app (PWA)
+# trackbase · Personal fitness app (PWA)
 
 A free, offline-capable, installable Samsung/Android nutrition and training tracker.
 
 ## What's in version 1
 
-- **Nutrition:** personal food library, kcal and protein per 100 g, adjustable portions, quick entries that do not enter the saved food library, daily totals, user-defined daily goals, date selection, delete entries.
-- **Training:** personal exercise library, configurable rep ranges and weight increments, active workouts saved on every action/change, any number of exercises and sets, history of finished sessions, best heaviest weight, estimated 1RM, next-session weight suggestion.
+- **Nutrition:** personal food library, kcal and protein per 100 g or 100 ml, weight- and portion-based logging, editable portion entries, quick entries that do not enter the saved food library, daily totals, user-defined daily goals, date selection, delete entries.
+- **Training:** categorized personal exercise library, reusable workout templates, full-screen active workouts with minimize/resume, completed-set tracking, history-based weight suggestions, any number of exercises and sets, finished-session history, and personal records.
 - **Storage:** IndexedDB on this specific device/browser. Nothing syncs to the internet. Export and import JSON backups under Settings.
 - **Deployment:** static HTML, JavaScript, CSS, manifest, service worker and two PNG icons. No packages, backend, API keys, subscriptions or build commands.
 
@@ -27,45 +27,53 @@ Opening `index.html` directly as a `file://` page is **not** the supported insta
 This uses a **public repository** on the GitHub Free plan. Your app's source code is public; **your fitness entries remain locally stored in each user's browser and are not uploaded**. Never commit your exported `.json` backup to the public repo.
 
 1. Create a free account at https://github.com (if needed).
-2. Click **New repository**. Use the name `repfuel` and set visibility **Public**.
+2. Click **New repository**. Use the name `trackbase` and set visibility **Public**.
 3. Create the repository. On its main page choose **Add file → Upload files**.
 4. Drag the *contents* of this unzipped folder into the upload area: `index.html`, `app.js`, `styles.css`, `sw.js`, `manifest.webmanifest`, `.nojekyll`, `README.md`, `CODEX_PROMPT.md`, and the `icons` folder containing the two images. The site files must be at the repository root. Commit the files.
 5. Open repository **Settings → Pages**. Under **Build and deployment**, select **Deploy from a branch**, `main`, and `/(root)`, then **Save**.
-6. Open the GitHub Pages URL shown in Settings → Pages. It normally looks like `https://YOUR-USERNAME.github.io/repfuel/`.
+6. Open the GitHub Pages URL shown in Settings → Pages. It normally looks like `https://YOUR-USERNAME.github.io/trackbase/`.
 7. On your Samsung, open this HTTPS URL in **Chrome**. In Chrome's **⋮ menu**, select **Install app** (or **Add to Home screen**) and confirm.
-8. Launch RepFuel using its home-screen icon. After first use while online, the app is cached for offline access; test by switching on airplane mode and opening it again.
+8. Launch trackbase using its home-screen icon. After first use while online, the app is cached for offline access; test by switching on airplane mode and opening it again.
 9. Go to **Settings → Download backup** periodically and save the `.json` backup to a safe place outside the app.
 
 Note: GitHub Pages' public website address can be visited by anyone, but no one else automatically sees your stored data. Each browser/device has a separate IndexedDB. Your private backup files should never be put in the public GitHub repository.
 
-## How the strength recommendations work
+## Exercise categories and progression
 
-For each exercise, choose `repMin`, `repMax`, and `increment` in kilograms (defaults: 6–10 reps, +2.5 kg). We check the **most recent completed workout containing that exercise**:
+Each exercise has one primary muscle-group category. Existing exercises created before categories were introduced remain available as **Uncategorized** until edited.
 
-- If every set uses the same top working weight and every set has at least `repMax` reps, recommend **that weight + increment** next time.
-- Otherwise recommend **repeating the heaviest weight** recorded in that workout.
-- No workout history → no numeric recommendation until you record a workout.
+Exercise-level rep ranges and manual progression increments are not stored in the library. Templates own exercise order, planned working sets, and target rep ranges, so the same exercise can use different targets in different routines. Each exercise has a rounding category (barbell or dumbbell/machine/other), while the increment sizes are adjustable in Settings.
 
-The algorithm treats **all sets as working sets**, not warm-ups. Only increase a weight when your form and recovery make it sensible; you can always override the suggestion. This is a simple recommendation, not a training prescription.
+Templates start empty. A template can be created, edited, duplicated, or deleted without changing completed workout history. Starting one creates a session snapshot, so later template edits cannot rewrite an older workout.
+
+## Active workout mode
+
+Starting a workout opens a full-screen in-app view. The workout can be minimized into a persistent bar above the main navigation and resumed from any section. Its name, original start timestamp, template snapshot, exercise order, target ranges, sets, entered values, and completion checkmarks are stored in IndexedDB. No workout timer is displayed or run in the background.
+
+Only explicitly checked sets count toward workout volume and PR calculations for newly completed workouts. Historical workouts created before set checkmarks were introduced remain fully counted for backward compatibility.
 
 Personal records:
 - **Heaviest weight** = maximum completed-session set weight.
 - **Estimated 1RM** = highest `weight × (1 + reps / 30)` for completed sets with 1–12 repetitions (Epley estimate; not a measured max).
 
+Workout suggestions use the best eligible e1RM from each of up to five recent sessions, weighted `5, 4, 3, 2, 1` from newest to oldest. The inverse Epley estimate uses the midpoint of the template rep range. Multiple-set exercises apply the configured factor (default `0.95`) before the result is rounded down to the exercise's configured gym increment. Warm-up, unchecked, zero-load, invalid, and over-12-rep sets are excluded. Suggestions are informational and never fill the weight input.
+
 ## Nutrition calculation
 
-`amount consumed = per-100-g value × grams eaten ÷ 100`
+Weight-based entries use: `total = per-100-unit value × units consumed ÷ 100`.
+
+Portion-based entries use: `total = per-100-unit value × portion size × number of portions ÷ 100`.
 
 Example: 150 kcal, 12 g protein per 100 g; eat 180 g → 270 kcal and 21.6 g protein.
 
-Quick logs save to the date chosen on screen without creating a food library entry. If you later edit a saved food, past logs retain their originally logged nutrition values.
+The selected unit is either grams or milliliters; the app never converts between them. Quick logs remain gram-based and save to the date chosen on screen without creating a food library entry. If you later edit a saved food, past logs retain their originally logged nutrition and portion values.
 
 ## Data safety and limitations
 
 - Browser-stored data can be deleted if you clear browser/site data, uninstall the app, change the website URL, or your device evicts storage. **Export backups regularly.** Settings includes a best-effort request for persistent storage, but it is not guaranteed.
 - There is no online account, cloud sync, or automatic cross-device sharing. Importing a backup **replaces** the local data on the target device.
-- This starter works in kilograms and grams and focuses only on calories/protein, not carbs/fat.
-- This version has no workout templates, rest timer, warm-up set distinction, barcode scan, graphs, editing of completed workouts, or push notifications. These could be implemented later with Codex.
+- Training uses kilograms. Nutrition supports grams and milliliters and focuses only on calories/protein, not carbs/fat.
+- This version has no rest timer, in-workout warm-up-set editor, barcode scan, graphs, editing of completed workouts, or push notifications. Imported historical sets marked as warm-ups are excluded from recommendations.
 - GitHub Pages serves code to your device; it does not store your fitness records. GitHub (as the website host) may still log standard website access details.
 
 ## Continue with Codex
