@@ -1,0 +1,41 @@
+/* Searchable, offline in-app selection sheet for foods and exercises. */
+.picker-open { overflow:hidden; }
+.picker-trigger { width:100%; min-height:64px; padding:11px 13px; border:1px solid #3a5668; border-radius:13px; background:#0c1b29; color:var(--text); display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:12px; text-align:left; }
+.picker-trigger:disabled { opacity:.45; cursor:not-allowed; }
+.picker-trigger-copy,.picker-trigger-copy strong,.picker-trigger-copy small { display:block; min-width:0; }
+.picker-trigger-copy strong { font-size:14px; line-height:1.35; overflow-wrap:anywhere; }
+.picker-trigger-copy small { margin-top:4px; color:var(--muted); font-size:11px; line-height:1.4; overflow-wrap:anywhere; }
+.picker-trigger-arrow { color:var(--mint); font-size:20px; }
+.picker-sheet:not([open]) { display:none!important; }
+.picker-sheet { position:fixed; inset:0; z-index:110; width:100%; max-width:none; height:100%; max-height:none; margin:0; border:0; padding:env(safe-area-inset-top) 0 0; background:transparent; color:var(--text); display:flex; align-items:flex-end; justify-content:center; overflow:hidden; }
+.picker-sheet::backdrop { background:#03090dcc; }
+.picker-panel { width:min(100%,620px); max-height:min(86dvh,760px); padding:17px clamp(14px,4vw,22px) calc(18px + env(safe-area-inset-bottom)); border:1px solid #365263; border-bottom:0; border-radius:23px 23px 0 0; background:#132536; box-shadow:0 -20px 60px #000b; display:flex; flex-direction:column; }
+.picker-handle { width:42px; height:4px; margin:0 auto 13px; border-radius:10px; background:#587080; }
+.picker-head { display:flex; align-items:center; justify-content:space-between; gap:14px; margin-bottom:13px; }
+.picker-head h2 { margin:0; font-size:20px; }
+.picker-close { width:44px; height:44px; border:0; border-radius:12px; background:#1b3040; color:var(--text); font-size:23px; }
+.picker-search-wrap { position:relative; margin-bottom:11px; }
+.picker-search-wrap svg { position:absolute; left:13px; top:50%; width:19px; height:19px; color:var(--muted); transform:translateY(-50%); pointer-events:none; }
+.picker-search { width:100%; min-height:48px; padding-left:42px; font-size:16px; }
+.picker-results-meta { margin:0 2px 8px; color:var(--muted); font-size:11px; }
+.picker-list { min-height:90px; overflow-y:auto; overscroll-behavior:contain; border-top:1px solid var(--border); scrollbar-color:#476172 transparent; }
+.picker-option { width:100%; min-height:70px; padding:13px 10px; border:0; border-bottom:1px solid var(--border); background:transparent; color:var(--text); display:grid; grid-template-columns:minmax(0,1fr) 27px; align-items:center; gap:12px; text-align:left; }
+.picker-option:hover,.picker-option:focus-visible { background:#193040; }
+.picker-option[aria-selected="true"] { background:#17392f; }
+.picker-option-copy,.picker-option-copy strong,.picker-option-copy small { display:block; min-width:0; }
+.picker-option-copy strong { font-size:15px; line-height:1.35; overflow-wrap:anywhere; }
+.picker-option-copy small { margin-top:5px; color:var(--muted); font-size:12px; line-height:1.45; overflow-wrap:anywhere; }
+.picker-check { color:var(--mint); font-size:21px; text-align:center; }
+.picker-empty { padding:30px 16px; color:var(--muted); text-align:center; font-size:13px; line-height:1.5; }
+.edit-svg { display:block; width:20px; height:20px; stroke:currentColor; }
+.icon-btn:has(.edit-svg) { min-width:44px; min-height:44px; padding:10px; display:inline-grid; place-items:center; color:var(--muted); }
+.icon-btn:has(.edit-svg):hover,.icon-btn:has(.edit-svg):focus-visible { color:var(--mint); }
+@media(min-width:700px) {
+  .picker-sheet { align-items:center; padding:24px; }
+  .picker-panel { border-bottom:1px solid #365263; border-radius:23px; }
+  .picker-handle { display:none; }
+}
+@media(max-width:380px) {
+  .picker-panel { max-height:90dvh; padding-left:12px; padding-right:12px; }
+  .picker-option { padding-left:8px; padding-right:8px; }
+}

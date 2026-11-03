@@ -93,7 +93,7 @@ async function main() {
   assert.match(await value('document.querySelector("[data-chart-tooltip=exercise]").innerText'),/60 kg × 10 reps/);
   await value('document.querySelector("[data-action=close-exercise-detail]").click()');
 
-  await value('document.querySelector("[data-tab=settings]").click()');
+  await value('document.querySelector("[data-tab=personal]").click()');
   await value(`(()=>{const form=document.querySelector('#body-weight-form');form.querySelector('[name=bodyWeightKg]').value='80';const d=new Date();d.setDate(d.getDate()-10);form.querySelector('[name=bodyWeightDate]').value=d.toISOString().slice(0,10);form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));return true})()`);
   await delay(250);
   await value(`(()=>{const form=document.querySelector('#body-weight-form');form.querySelector('[name=bodyWeightKg]').value='78.5';form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));return true})()`);

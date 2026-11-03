@@ -7,8 +7,8 @@ A free, offline-capable, installable Samsung/Android nutrition and training trac
 - **Nutrition:** personal food library, kcal and protein per 100 g or 100 ml, weight- and portion-based logging, editable portion entries, quick entries that do not enter the saved food library, daily totals, user-defined daily goals, date selection, delete entries.
 - **Overview:** a locally bundled, source-linked David Goggins quote that rotates by the device's local calendar date and remains available offline.
 - **Training:** categorized personal exercise library, reusable workout templates, full-screen active workouts with minimize/resume, completed-set tracking, history-based weight suggestions, exercise strength charts, finished-session history, and personal records.
-- **Body weight:** dated local measurements, editing/deletion, period statistics, and an interactive progression chart under Settings.
-- **Storage:** IndexedDB on this specific device/browser. Nothing syncs to the internet. Export and import JSON backups under Settings.
+- **Body weight:** dated local measurements, editing/deletion, period statistics, and an interactive progression chart under Personal.
+- **Storage:** IndexedDB on this specific device/browser. Nothing syncs to the internet. Export and import JSON backups under Personal → App Settings.
 - **Deployment:** static HTML, JavaScript, CSS, manifest, service worker and two PNG icons. No packages, backend, API keys, subscriptions or build commands.
 
 Everything in the personal food and exercise libraries begins empty; there are no default records.
@@ -36,7 +36,7 @@ This uses a **public repository** on the GitHub Free plan. Your app's source cod
 6. Open the GitHub Pages URL shown in Settings → Pages. It normally looks like `https://YOUR-USERNAME.github.io/trackbase/`.
 7. On your Samsung, open this HTTPS URL in **Chrome**. In Chrome's **⋮ menu**, select **Install app** (or **Add to Home screen**) and confirm.
 8. Launch trackbase using its home-screen icon. After first use while online, the app is cached for offline access; test by switching on airplane mode and opening it again.
-9. Go to **Settings → Download backup** periodically and save the `.json` backup to a safe place outside the app.
+9. Go to **Personal → App Settings → Download backup** periodically and save the `.json` backup to a safe place outside the app.
 
 Note: GitHub Pages' public website address can be visited by anyone, but no one else automatically sees your stored data. Each browser/device has a separate IndexedDB. Your private backup files should never be put in the public GitHub repository.
 
@@ -44,7 +44,7 @@ Note: GitHub Pages' public website address can be visited by anyone, but no one 
 
 Each exercise has one primary muscle-group category. Existing exercises created before categories were introduced remain available as **Uncategorized** until edited.
 
-Exercise-level rep ranges and manual progression increments are not stored in the library. Templates own exercise order, planned working sets, and target rep ranges, so the same exercise can use different targets in different routines. Each exercise has a rounding category (barbell or dumbbell/machine/other), while the increment sizes are adjustable in Settings.
+Exercise-level rep ranges and manual progression increments are not stored in the library. Templates own exercise order, planned working sets, and target rep ranges, so the same exercise can use different targets in different routines. Each exercise has a rounding category (barbell or dumbbell/machine/other), while the increment sizes are adjustable in Personal.
 
 Templates start empty. A template can be created, edited, duplicated, or deleted without changing completed workout history. Starting one creates a session snapshot, so later template edits cannot rewrite an older workout.
 
@@ -76,7 +76,7 @@ The selected unit is either grams or milliliters; the app never converts between
 
 Nutrition days can be explicitly marked **Day fully tracked**. Adaptive estimates use only marked days with positive logged calories; empty, zero-calorie, and unconfirmed days are never treated as zero intake or silently imputed.
 
-Settings analyzes approximately the latest 28 days once there are at least four weigh-ins spanning 14 days and at least ten overlapping complete nutrition days. Weight change uses the median of all pairwise slopes (Theil–Sen), which is more resistant to individual scale fluctuations than comparing only the first and last weights.
+Personal analyzes approximately the latest 28 days once there are at least four weigh-ins spanning 14 days and at least ten overlapping complete nutrition days. Weight change uses the median of all pairwise slopes (Theil–Sen), which is more resistant to individual scale fluctuations than comparing only the first and last weights.
 
 - `estimated maintenance = average complete-day calories − (actual kg/week × 7,700 ÷ 7)`
 - `suggested calories = average complete-day calories + ((target kg/week − actual kg/week) × 7,700 ÷ 7)`
@@ -85,7 +85,7 @@ The suggestion is rounded to the nearest 10 kcal and remains informational until
 
 ## Data safety and limitations
 
-- Browser-stored data can be deleted if you clear browser/site data, uninstall the app, change the website URL, or your device evicts storage. **Export backups regularly.** Settings includes a best-effort request for persistent storage, but it is not guaranteed.
+- Browser-stored data can be deleted if you clear browser/site data, uninstall the app, change the website URL, or your device evicts storage. **Export backups regularly.** App Settings includes a best-effort request for persistent storage, but it is not guaranteed.
 - There is no online account, cloud sync, or automatic cross-device sharing. Importing a backup **replaces** the local data on the target device.
 - Training uses kilograms. Nutrition supports grams and milliliters and focuses only on calories/protein, not carbs/fat.
 - This version has no rest timer, in-workout warm-up-set editor, barcode scan, editing of completed workouts, or push notifications. Imported historical sets marked as warm-ups are excluded from recommendations and strength charts.
