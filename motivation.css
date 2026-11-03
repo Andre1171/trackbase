@@ -1,0 +1,47 @@
+.goggins-card {
+  margin-top: 20px;
+  padding: 16px 17px;
+  border: 1px solid #2d554b;
+  border-radius: 17px;
+  background: linear-gradient(135deg,#142d2b 0%,#101f2e 68%);
+  box-shadow: 0 10px 28px #0610194d;
+}
+.goggins-heading {
+  color: var(--mint);
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: 1.8px;
+}
+.goggins-card blockquote {
+  margin: 10px 0 11px;
+  color: var(--text);
+  font-size: clamp(16px,4.3vw,20px);
+  font-weight: 780;
+  line-height: 1.4;
+  letter-spacing: -.25px;
+}
+.goggins-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.goggins-footer cite {
+  color: #c6d5dd;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 700;
+}
+.goggins-footer a {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--mint);
+  font-size: 11px;
+  font-weight: 750;
+  text-decoration: none;
+}
+@media (max-width:380px) {
+  .goggins-card { padding: 14px; }
+  .goggins-card blockquote { font-size: 16px; }
+}

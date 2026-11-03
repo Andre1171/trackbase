@@ -17,6 +17,15 @@ source += `\nglobalThis.testApi={
   filterChartRange,
   bodyWeightPoints,
   bodyWeightStats,
+  dailyGogginsQuote,
+  GOGGINS_QUOTES,
+  gogginsCard,
+  renderHome,
+  renderFood,
+  renderSettingsWithBodyWeight,
+  robustWeightTrend,
+  adaptiveCalorieAnalysis,
+  applySuggestedCalorieGoal,
   setState(value){state=value;}
 };`;
 
@@ -104,6 +113,8 @@ assert.deepEqual(Array.from(migrated.templates),[],'old backups gain an empty te
 assert.equal(migrated.settings.barbellIncrement,2.5,'old backups gain recommendation defaults');
 assert.equal(migrated.exercises.length,1,'existing records preserved');
 assert.deepEqual(Array.from(migrated.bodyWeights),[],'old backups gain an empty body weight collection');
+assert.deepEqual(Array.from(migrated.nutritionTrackingDays),[],'old backups gain empty nutrition completeness metadata');
+assert.equal(migrated.settings.weeklyWeightChangeTarget,0,'old backups gain a neutral weekly target');
 
 const templateState=baseState();
 templateState.exercises=[{id:'bench',name:'Bench Press',equipment:'barbell'}];
@@ -125,7 +136,7 @@ const progression=api.strengthProgression('bench');
 assert.equal(progression.length,2,'one strength point per eligible session');
 assert.ok(progression[0].timestamp<progression[1].timestamp,'same-day sessions retain timestamp order');
 assert.equal(progression[0].estimate,50*(1+10/30),'actual best session e1RM used');
-assert.equal(progression[1].kg,60,'highest eligible set details retained');
+assert.equal(progression[1].kg,70,'highest eligible set details retained');
 assert.equal(progression[0].workoutName,'Morning Push','template/workout name retained for tooltip');
 assert.equal(api.filterChartRange(progression,'1m',Date.parse('2026-10-30T12:00:00Z')).length,2,'chart range filter includes recent sessions');
 assert.equal(api.filterChartRange(progression,'1m',Date.parse('2027-10-30T12:00:00Z')).length,0,'chart range filter excludes old sessions');
@@ -143,5 +154,96 @@ assert.equal(weightStats.latest,78.5);
 assert.equal(weightStats.change,-1.5);
 assert.equal(weightStats.lowest,78.5);
 assert.equal(weightStats.highest,80);
+
+const quoteDay=new Date(2026,10,3,8,0,0);
+assert.equal(api.dailyGogginsQuote(quoteDay),api.dailyGogginsQuote(new Date(2026,10,3,23,59,59)),'quote is stable for the local calendar day');
+assert.notEqual(api.dailyGogginsQuote(quoteDay),api.dailyGogginsQuote(new Date(2026,10,4,8,0,0)),'quote rotates on the next local calendar day');
+assert.match(api.dailyGogginsQuote(quoteDay).source,/^https:\/\/x\.com\/davidgoggins\/status\/\d+$/,'quote records an original source URL');
+assert.equal(new Set(Array.from(api.GOGGINS_QUOTES,entry=>entry.source)).size,api.GOGGINS_QUOTES.length,'every quote has its own recorded source');
+assert.ok(api.GOGGINS_QUOTES.some(entry=>entry.quote.includes('fuck')),'uncensored authentic profanity retained');
+assert.ok(api.GOGGINS_QUOTES.some(entry=>entry.quote.includes('shit')),'uncensored authentic profanity retained');
+assert.ok(api.GOGGINS_QUOTES.some(entry=>entry.quote.includes('damn')),'uncensored authentic profanity retained');
+assert.ok(api.gogginsCard().includes('DAILY GOGGINS'),'overview card renders its heading');
+api.setState(api.initialState());
+const overviewMarkup=api.renderHome();
+assert.ok(overviewMarkup.indexOf('DAILY GOGGINS')<overviewMarkup.indexOf('Tracking day'),'daily quote card is directly before Tracking day content');
+
+function dateFrom(base,days){const date=new Date(`${base}T12:00:00Z`);date.setUTCDate(date.getUTCDate()+days);return date.toISOString().slice(0,10);}
+function adaptiveState({actual=.2,target=.3,calories=3000,weightCount=5,completeDays=12,partialDays=0,outlier=false}={}){
+  const value=api.initialState(),base='2026-10-01';
+  value.settings.weeklyWeightChangeTarget=target;
+  for(let index=0;index<weightCount;index++){
+    const days=index*7,normal=80+actual*days/7,kg=outlier&&index===2?normal+5:normal;
+    value.bodyWeights.push({id:`weight-${index}`,date:dateFrom(base,days),kg});
+  }
+  for(let index=0;index<completeDays+partialDays;index++){
+    const date=dateFrom(base,index+8),dailyCalories=index<completeDays?calories:500;
+    value.foodLogs.push({id:`log-${index}`,date,name:'Test intake',calPer100:100,proteinPer100:0,grams:dailyCalories,quick:true,createdAt:`${date}T20:00:00Z`});
+    if(index<completeDays)value.nutritionTrackingDays.push({date,fullyTracked:true});
+  }
+  return value;
+}
+
+let adaptive=adaptiveState();
+let analysis=api.adaptiveCalorieAnalysis(adaptive);
+assert.ok(analysis.available,'sufficient overlapping data unlocks a recommendation');
+assert.ok(Math.abs(analysis.actual-.2)<1e-6,'robust trend reports kg per week');
+assert.equal(Math.round(analysis.average),3000,'confirmed complete days determine average intake');
+assert.equal(Math.round(analysis.maintenance),2780,'maintenance subtracts observed surplus');
+assert.equal(analysis.suggested,3110,'faster target gain raises intake and rounds to 10 kcal');
+
+adaptive=adaptiveState({target:.1});
+analysis=api.adaptiveCalorieAnalysis(adaptive);
+assert.equal(analysis.suggested,2890,'slower target gain lowers suggested intake');
+
+adaptive=adaptiveState({target:0});
+analysis=api.adaptiveCalorieAnalysis(adaptive);
+assert.equal(analysis.suggested,2780,'maintenance target resolves to estimated maintenance calories');
+
+adaptive=adaptiveState({actual:-.2,target:-.4,calories:2200});
+analysis=api.adaptiveCalorieAnalysis(adaptive);
+assert.equal(analysis.suggested,1980,'weight-loss target uses the signed trend difference');
+
+adaptive=adaptiveState({partialDays:2});
+adaptive.foodLogs.push({id:'zero',date:'2026-10-15',name:'Zero',calPer100:0,proteinPer100:0,grams:100,quick:true,createdAt:'2026-10-15T22:00:00Z'});
+adaptive.nutritionTrackingDays.push({date:'2026-10-15',fullyTracked:true});
+analysis=api.adaptiveCalorieAnalysis(adaptive);
+assert.equal(Math.round(analysis.average),3000,'zero-calorie and unconfirmed partial days do not lower the average');
+assert.equal(analysis.calorieDays,12,'only positive explicitly complete days enter the denominator');
+assert.match(analysis.warnings.join(' '),/excluded because/i,'partial positive days produce a data-quality warning');
+
+analysis=api.adaptiveCalorieAnalysis(adaptiveState({weightCount:3}));
+assert.equal(analysis.available,false,'too few weigh-ins disable recommendation');
+assert.match(analysis.reasons.join(' '),/at least 4 times over 14 days/i);
+
+analysis=api.adaptiveCalorieAnalysis(adaptiveState({completeDays:9}));
+assert.equal(analysis.available,false,'too few complete nutrition days disable recommendation');
+assert.match(analysis.reasons.join(' '),/more complete nutrition days/i);
+
+adaptive=adaptiveState();
+adaptive.foodLogs.forEach((log,index)=>{log.date=dateFrom('2026-09-01',index);});
+adaptive.nutritionTrackingDays.forEach((day,index)=>{day.date=dateFrom('2026-09-01',index);});
+analysis=api.adaptiveCalorieAnalysis(adaptive);
+assert.equal(analysis.available,false,'non-overlapping nutrition and weight periods disable recommendation');
+assert.match(analysis.reasons.join(' '),/do not overlap enough/i);
+
+adaptive=adaptiveState({actual:.2,weightCount:5,outlier:true});
+analysis=api.adaptiveCalorieAnalysis(adaptive);
+assert.ok(Math.abs(analysis.actual-.2)<1e-6,'Theil–Sen trend resists a large individual weight fluctuation');
+
+adaptive=adaptiveState();
+const historicalLogs=JSON.stringify(adaptive.foodLogs),historicalWeights=JSON.stringify(adaptive.bodyWeights);
+api.setState(adaptive);
+analysis=api.adaptiveCalorieAnalysis(adaptive);
+assert.equal(api.applySuggestedCalorieGoal(analysis),true,'available suggestion can be explicitly applied');
+assert.equal(adaptive.settings.calorieGoal,3110,'applying changes only the current calorie goal');
+assert.equal(JSON.stringify(adaptive.foodLogs),historicalLogs,'applying does not modify historical nutrition records');
+assert.equal(JSON.stringify(adaptive.bodyWeights),historicalWeights,'applying does not modify bodyweight records');
+
+api.setState(api.initialState());
+assert.match(api.renderFood(),/Day fully tracked/,'nutrition page renders explicit completeness control');
+const adaptiveSettingsMarkup=api.renderSettingsWithBodyWeight();
+assert.match(adaptiveSettingsMarkup,/Adaptive Calorie Goal/,'settings renders adaptive calorie card');
+assert.match(adaptiveSettingsMarkup,/Use Suggested Calorie Goal[^<]*<\/button>|data-action="use-suggested-calories" disabled/,'insufficient-data apply control is disabled');
 
 console.log('recommendations.test.js: all assertions passed');

@@ -5,7 +5,9 @@ A free, offline-capable, installable Samsung/Android nutrition and training trac
 ## What's in version 1
 
 - **Nutrition:** personal food library, kcal and protein per 100 g or 100 ml, weight- and portion-based logging, editable portion entries, quick entries that do not enter the saved food library, daily totals, user-defined daily goals, date selection, delete entries.
-- **Training:** categorized personal exercise library, reusable workout templates, full-screen active workouts with minimize/resume, completed-set tracking, history-based weight suggestions, any number of exercises and sets, finished-session history, and personal records.
+- **Overview:** a locally bundled, source-linked David Goggins quote that rotates by the device's local calendar date and remains available offline.
+- **Training:** categorized personal exercise library, reusable workout templates, full-screen active workouts with minimize/resume, completed-set tracking, history-based weight suggestions, exercise strength charts, finished-session history, and personal records.
+- **Body weight:** dated local measurements, editing/deletion, period statistics, and an interactive progression chart under Settings.
 - **Storage:** IndexedDB on this specific device/browser. Nothing syncs to the internet. Export and import JSON backups under Settings.
 - **Deployment:** static HTML, JavaScript, CSS, manifest, service worker and two PNG icons. No packages, backend, API keys, subscriptions or build commands.
 
@@ -58,6 +60,8 @@ Personal records:
 
 Workout suggestions use the best eligible e1RM from each of up to five recent sessions, weighted `5, 4, 3, 2, 1` from newest to oldest. The inverse Epley estimate uses the midpoint of the template rep range. Multiple-set exercises apply the configured factor (default `0.95`) before the result is rounded down to the exercise's configured gym increment. Warm-up, unchecked, zero-load, invalid, and over-12-rep sets are excluded. Suggestions are informational and never fill the weight input.
 
+Exercise detail charts use the actual best eligible e1RM achieved in every completed session rather than the recency-weighted recommendation. Body weight charts use only explicitly recorded measurements; neither chart invents intermediate values.
+
 ## Nutrition calculation
 
 Weight-based entries use: `total = per-100-unit value × units consumed ÷ 100`.
@@ -68,12 +72,23 @@ Example: 150 kcal, 12 g protein per 100 g; eat 180 g → 270 kcal and 21.6 g pro
 
 The selected unit is either grams or milliliters; the app never converts between them. Quick logs remain gram-based and save to the date chosen on screen without creating a food library entry. If you later edit a saved food, past logs retain their originally logged nutrition and portion values.
 
+## Adaptive calorie goal
+
+Nutrition days can be explicitly marked **Day fully tracked**. Adaptive estimates use only marked days with positive logged calories; empty, zero-calorie, and unconfirmed days are never treated as zero intake or silently imputed.
+
+Settings analyzes approximately the latest 28 days once there are at least four weigh-ins spanning 14 days and at least ten overlapping complete nutrition days. Weight change uses the median of all pairwise slopes (Theil–Sen), which is more resistant to individual scale fluctuations than comparing only the first and last weights.
+
+- `estimated maintenance = average complete-day calories − (actual kg/week × 7,700 ÷ 7)`
+- `suggested calories = average complete-day calories + ((target kg/week − actual kg/week) × 7,700 ÷ 7)`
+
+The suggestion is rounded to the nearest 10 kcal and remains informational until **Use Suggested Calorie Goal** is pressed. The calculation is an approximation, not a medical measurement.
+
 ## Data safety and limitations
 
 - Browser-stored data can be deleted if you clear browser/site data, uninstall the app, change the website URL, or your device evicts storage. **Export backups regularly.** Settings includes a best-effort request for persistent storage, but it is not guaranteed.
 - There is no online account, cloud sync, or automatic cross-device sharing. Importing a backup **replaces** the local data on the target device.
 - Training uses kilograms. Nutrition supports grams and milliliters and focuses only on calories/protein, not carbs/fat.
-- This version has no rest timer, in-workout warm-up-set editor, barcode scan, graphs, editing of completed workouts, or push notifications. Imported historical sets marked as warm-ups are excluded from recommendations.
+- This version has no rest timer, in-workout warm-up-set editor, barcode scan, editing of completed workouts, or push notifications. Imported historical sets marked as warm-ups are excluded from recommendations and strength charts.
 - GitHub Pages serves code to your device; it does not store your fitness records. GitHub (as the website host) may still log standard website access details.
 
 ## Continue with Codex

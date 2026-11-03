@@ -1,0 +1,30 @@
+/* Adaptive calorie target and nutrition completeness controls. */
+.nutrition-day-status { display:flex; align-items:flex-start; gap:12px; margin:10px 0 0; padding:13px 14px; border:1px solid var(--border); border-radius:13px; background:#101f2e; cursor:pointer; }
+.nutrition-day-status input { width:22px; height:22px; min-width:22px; margin:1px 0 0; accent-color:var(--mint); }
+.nutrition-day-status span,.nutrition-day-status strong,.nutrition-day-status small { display:block; }
+.nutrition-day-status strong { font-size:13px; }
+.nutrition-day-status small { margin-top:4px; color:var(--muted); font-size:11px; line-height:1.45; }
+.adaptive-calorie-card { background:linear-gradient(145deg,#142b35,#101f2e 58%); border-color:#315548; }
+.adaptive-target-form { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:11px; }
+.adaptive-target-form .btn { margin-bottom:1px; }
+.adaptive-featured { padding:18px; border:1px solid #3a6857; border-radius:15px; background:#17392f; display:grid; gap:4px; }
+.adaptive-featured span,.adaptive-featured small { color:#b6d8c8; font-size:11px; }
+.adaptive-featured strong { color:var(--mint); font-size:clamp(25px,6vw,34px); letter-spacing:-.8px; }
+.adaptive-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.adaptive-metrics>div { min-height:83px; padding:12px; border:1px solid var(--border); border-radius:13px; background:#0e1d2a; display:grid; align-content:center; gap:5px; }
+.adaptive-metrics span,.adaptive-data-quality span { color:var(--muted); font-size:10px; line-height:1.35; }
+.adaptive-metrics strong { font-size:14px; line-height:1.35; overflow-wrap:anywhere; }
+.adaptive-data-quality { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; padding:12px; border:1px solid var(--border); border-radius:13px; }
+.adaptive-data-quality>div { display:grid; gap:4px; }
+.adaptive-data-quality strong { font-size:11px; line-height:1.4; overflow-wrap:anywhere; }
+.adaptive-messages { border-radius:12px; padding:4px 12px; font-size:12px; line-height:1.5; }
+.adaptive-messages p { margin:8px 0; }
+.adaptive-messages.error { color:#ffd1d1; background:#371e29; border:1px solid #663e43; }
+.adaptive-messages.warning { color:#f4dfa9; background:#302c22; border:1px solid #64583a; }
+.adaptive-apply { width:100%; min-height:50px; }
+.adaptive-explanation { margin:0; color:var(--muted); font-size:11px; line-height:1.6; }
+@media(max-width:440px) {
+  .adaptive-target-form { grid-template-columns:1fr; }
+  .adaptive-target-form .btn { width:100%; }
+  .adaptive-data-quality { grid-template-columns:1fr 1fr; }
+}
