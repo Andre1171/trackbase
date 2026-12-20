@@ -43,3 +43,19 @@
   .workout-exercise-actions { align-items:flex-end; flex-direction:column-reverse; }
   .workout-replace-exercise { min-height:40px; padding:7px 8px; white-space:normal; text-align:center; }
 }
+.template-rir { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:13px; }
+.template-rir .help { grid-column:1/-1; }
+.workout-target span { color:var(--mint); white-space:nowrap; }
+.with-rir .workout-set-grid { grid-template-columns:30px minmax(85px,1fr) minmax(0,1fr) repeat(2,minmax(0,.75fr)) 44px 36px; }
+.with-rir .workout-set-head { padding-inline:0; text-align:center; }
+.with-rir .set-index { text-align:center; }
+.with-rir input { min-height:44px; }
+.with-rir input[aria-invalid=true] { border-color:var(--danger); outline-color:var(--danger); }
+.rir-error { grid-column:2/-1; color:var(--danger); font-size:12px; }
+@media (max-width:520px) {
+  .with-rir .workout-set-grid { grid-template-columns:24px minmax(0,1.25fr) repeat(2,minmax(0,1fr)) 44px 32px; gap:5px; }
+  .with-rir .previous-heading,.with-rir .no-previous { display:none; }
+  .with-rir .previous-set { grid-column:2/-1; grid-row:2; text-align:left; }
+  .with-rir .previous-set::before { content:"Previous: "; }
+  .with-rir .set-remove { width:32px; }
+}

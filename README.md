@@ -48,6 +48,8 @@ Exercise-level rep ranges and manual progression increments are not stored in th
 
 Templates start empty. A template can be created, edited, duplicated, or deleted without changing completed workout history. Starting one creates a session snapshot, so later template edits cannot rewrite an older workout.
 
+Each exercise can have a **reps in reserve (RIR)** target for all working sets. Leave both RIR fields blank to skip tracking, enter only **Target RIR** for a fixed value, or add **Max RIR** for a range. When a target is set, log your actual RIR before checking off each working set. Zero means no reps left, and values outside the target are allowed. RIR is saved in workout history and JSON backups and does not affect strength estimates or weight suggestions.
+
 ## Active workout mode
 
 Starting a workout opens a full-screen in-app view. The workout can be minimized into a persistent bar above the main navigation and resumed from any section. Its name, original start timestamp, template snapshot, exercise order, target ranges, sets, entered values, and completion checkmarks are stored in IndexedDB. No workout timer is displayed or run in the background.

@@ -89,7 +89,7 @@ async function main() {
   await delay(150);
   assert.match(await value('document.querySelector("#exercise-detail-view").innerText'),/Chest/);
   assert.equal(await value('document.querySelectorAll("[data-chart-point=exercise]").length'),1);
-  await value('document.querySelector("[data-chart-point=exercise]").click()');
+  await value('document.querySelector("[data-chart-point=exercise]").dispatchEvent(new MouseEvent("click",{bubbles:true}))');
   assert.match(await value('document.querySelector("[data-chart-tooltip=exercise]").innerText'),/60 kg × 10 reps/);
   await value('document.querySelector("[data-action=close-exercise-detail]").click()');
 
@@ -100,7 +100,7 @@ async function main() {
   await delay(300);
   assert.equal(await value('document.querySelectorAll("[data-chart-point=body]").length'),2);
   assert.match(await value('document.querySelector(".body-stat-grid").innerText'),/-1\.5 kg/);
-  await value('document.querySelector("[data-chart-point=body]").click()');
+  await value('document.querySelector("[data-chart-point=body]").dispatchEvent(new MouseEvent("click",{bubbles:true}))');
   assert.match(await value('document.querySelector("[data-chart-tooltip=body]").innerText'),/kg/);
   await value('document.querySelector("[data-action=edit-body-weight]").click()');
   await value(`(()=>{const form=document.querySelector('#entry-form');form.querySelector('[name=kg]').value='79';form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));return true})()`);

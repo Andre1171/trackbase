@@ -1,4 +1,4 @@
-const CACHE = 'trackbase-static-v16';
+const CACHE = 'trackbase-static-v17';
 const FILES = ['./', './index.html', './styles.css', './workout.css', './charts.css', './motivation.css', './adaptive.css', './picker.css', './app.js', './manifest.webmanifest', './logo.png', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES)).then(() => self.skipWaiting()));
