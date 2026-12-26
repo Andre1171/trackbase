@@ -59,3 +59,34 @@
   .with-rir .previous-set::before { content:"Previous: "; }
   .with-rir .set-remove { width:32px; }
 }
+
+/* Template actions and full-screen archive */
+.template-card, .template-card-head > div, .template-summary .exercise-link { min-width:0; overflow-wrap:anywhere; }
+.template-menu summary { display:flex; align-items:center; justify-content:space-between; min-height:44px; border-top:1px solid var(--border); color:var(--mint); font-size:13px; font-weight:750; cursor:pointer; }
+.template-menu summary::-webkit-details-marker { display:none; }
+.template-menu summary::after { content:"›"; font-size:22px; transform:rotate(90deg); }
+.template-menu[open] summary::after { transform:rotate(-90deg); }
+.template-menu .template-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.template-actions .btn { min-height:42px; white-space:normal; }
+.archive-link { display:flex; align-items:center; gap:10px; margin-top:12px; width:100%; padding:10px 15px; background:var(--surface); color:var(--text); border:1px solid var(--border); border-radius:14px; font-size:14px; font-weight:750; }
+.archive-link svg,.empty-icon .utility-svg { color:var(--mint); }
+.archive-link .utility-chevron { margin-left:auto; }
+.empty-icon .utility-svg { margin:auto; width:32px; height:32px; }
+.archive-open .topbar,.archive-open .tabbar,.archive-open .minimized-workout { display:none; }
+.archive-open .app-shell { padding-bottom:env(safe-area-inset-bottom); }
+.archive-open #main { padding-top:0; }
+.archive-open #main .detail-header { position:sticky; top:0; z-index:1; margin:0 clamp(-32px,-4vw,-18px) 20px; }
+.archive-open #main h1 { font-size:17px; margin:0; }
+.archive-filters { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:9px; margin-bottom:16px; }
+.archive-filters select { font-size:14px; }
+.archive-open .template-menu { margin:12px 0 6px; flex:1; }
+.archive-open .template-summary { margin:0 0 12px; }
+.archive-open .template-actions .btn { flex:1; }
+@media (max-width:359px) {
+  .archive-filters { grid-template-columns:1fr; }
+  .template-actions .btn { padding-inline:6px; }
+}
+#toast:has(button) { display:flex; align-items:center; gap:14px; width:max-content; max-width:92vw; padding:4px 6px 4px 16px; }
+#toast.show button { pointer-events:auto; min-height:44px; padding:0 12px; border:0; border-radius:9px; background:var(--mintdark); color:var(--mint); }
+#toast.show button:focus-visible { outline-color:var(--mintdark); }
+body:not(.archive-open) .has-minimized-workout ~ #toast:has(button) { bottom:calc(165px + env(safe-area-inset-bottom)); }

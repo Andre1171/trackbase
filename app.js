@@ -30,7 +30,11 @@ let workoutSaveTimer;
 let submitDialog = null;
 let templateDraft = null;
 let pickerState = null;
-const ui = {tab:'home', date:today(), library:'foods', exerciseCategory:'all', workoutCategory:'all', workoutExpanded:false, workoutScroll:0, exerciseDetail:null, exerciseRange:'3m', bodyWeightRange:'3m'};
+const ui = {
+  tab:history.state?.trackbaseArchive?'template-archive':'home', archiveSearch:'', archiveSort:'archived',
+  date:today(), library:'foods', exerciseCategory:'all', workoutCategory:'all', workoutExpanded:false,
+  workoutScroll:0, exerciseDetail:null, exerciseRange:'3m', bodyWeightRange:'3m'
+};
 const main = document.querySelector('#main');
 const dialog = document.querySelector('#dialog');
 const dialogContent = document.querySelector('#dialog-content');
@@ -46,7 +50,24 @@ function esc(s) { return String(s??'').replace(/[&<>"']/g, c => ({'&':'&amp;','<
 function num(v) {return Number.isFinite(Number(v)) ? Number(v) : 0;}
 function f(v) {return moneyNumber.format(Math.round((num(v)+Number.EPSILON)*100)/100);}
 function uid(){return globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;}
-function toast(msg){const el=document.querySelector('#toast');el.textContent=msg;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),3000);}
+function toast(msg,undoTemplateId){
+  const el=document.querySelector('#toast');
+  el.textContent=msg;
+  if(undoTemplateId){
+    const undo=document.createElement('button');
+    undo.type='button';
+    undo.dataset.action='restore-template';
+    undo.dataset.id=undoTemplateId;
+    undo.textContent='Undo';
+    el.append(undo);
+  }
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>{
+    el.classList.remove('show');
+    el.querySelector('button')?.remove();
+  },undoTemplateId?7000:3000);
+}
 function openDatabase(name){return new Promise((resolve,reject)=>{const req=indexedDB.open(name,DB_VERSION);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains(STORE))req.result.createObjectStore(STORE);};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
 function storeOpen(){return openDatabase(DB_NAME);}
 function storeRead(database=db){return new Promise((resolve,reject)=>{const tx=database.transaction(STORE,'readonly');const req=tx.objectStore(STORE).get('data');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
@@ -121,18 +142,88 @@ function rirLabel(entry){
 }
 function requiresRir(entry,set){return set.setType!=='warmup'&&Boolean(rirTarget(entry));}
 function historyCard(w){const volume=w.exercises.reduce((a,e)=>a+completedExerciseSets(e).reduce((b,s)=>b+num(s.kg)*num(s.reps),0),0),completedCount=w.exercises.reduce((count,e)=>count+completedExerciseSets(e).length,0);return `<div class="card history-card"><details><summary><div class="value-pair"><div><strong>${esc(w.name||displayDate(w.date))}</strong><div class="tiny muted" style="margin-top:5px">${esc(displayDate(w.date))} · ${w.exercises.length} exercises · ${completedCount} completed sets · ${f(volume)} kg volume</div></div><span class="muted">⌄</span></div></summary><div class="history-detail">${w.exercises.map(e=>`<div style="margin-bottom:10px"><button type="button" class="exercise-link tiny" data-exercise-detail="${esc(e.exerciseId)}">${esc(e.name)}</button>${rirTarget(e)?` <span class="tiny muted">· Target ${rirLabel(e)}</span>`:''}<p>${e.sets.map(s=>`${historicalSetCompleted(s)?'✓':'○'} ${f(s.kg)} kg × ${f(s.reps)}${validRir(s.rir)?` (RIR ${s.rir})`:''}`).join(' · ')}</p></div>`).join('')}<button type="button" data-action="delete-workout" data-id="${esc(w.id)}" class="btn danger small">Delete workout</button></div></details></div>`;}
-function renderTemplateCard(template){const exercises=Array.isArray(template.exercises)?template.exercises:[],summary=exercises.length?exercises.map(entry=>`<div><button type="button" class="exercise-link" data-exercise-detail="${esc(entry.exerciseId)}">${esc(entry.name)}</button><span>${entry.sets} × ${entry.repMin}–${entry.repMax} reps${rirTarget(entry)?` · ${rirLabel(entry)}`:''}</span></div>`).join(''):'No exercises configured';return `<article class="card template-card"><div class="template-card-head"><div><h3>${esc(template.name)}</h3><p>${exercises.length} exercise${exercises.length===1?'':'s'}</p></div><button type="button" class="btn small primary" data-action="start-template" data-id="${esc(template.id)}">Start Workout</button></div><div class="template-summary template-exercise-links">${summary}</div><div class="template-actions"><button type="button" class="btn small ghost" data-action="edit-template" data-id="${esc(template.id)}">Edit</button><button type="button" class="btn small ghost" data-action="duplicate-template" data-id="${esc(template.id)}">Duplicate</button><button type="button" class="btn small danger" data-action="delete-template" data-id="${esc(template.id)}">Delete</button></div></article>`;}
+function archiveIcon(){
+  return '<svg class="utility-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9m-9 4h4"/></svg>';
+}
+// Pre-archive snapshots have no flag. Leave those records untouched until archived.
+function isArchived(template){return template.archived===true;}
+function renderTemplateCard(template,lastUsed){
+  const archived=isArchived(template);
+  const exercises=Array.isArray(template.exercises)?template.exercises:[];
+  const summary=exercises.length?exercises.map(entry=>`<div>
+    <button type="button" class="exercise-link" data-exercise-detail="${esc(entry.exerciseId)}">${esc(entry.name)}</button>
+    <span>${num(entry.sets)} × ${num(entry.repMin)}–${num(entry.repMax)} reps${rirTarget(entry)?` · ${rirLabel(entry)}`:''}</span>
+  </div>`).join(''):'No exercises configured';
+  const plan=`<div class="template-summary template-exercise-links">${summary}</div>`;
+  const action=(name,label,style='ghost')=>`<button type="button" class="btn small ${style}" data-action="${name}-template" data-id="${esc(template.id)}">${label}</button>`;
+  let info=`${exercises.length} exercise${exercises.length===1?'':'s'}`;
+  if(archived){
+    const sets=exercises.reduce((total,entry)=>total+num(entry.sets),0);
+    info+=` · ${sets} planned set${sets===1?'':'s'}<br>${lastUsed?`Last used ${esc(chartDate(lastUsed))}`:'No recorded use'}`;
+  }
+  const actions=`<div class="template-actions">
+    ${action('edit','Edit')}${action('duplicate','Duplicate')}
+    ${archived?'':action('archive','Archive template')}${action('delete','Delete','danger')}
+  </div>`;
+  return `<article class="card template-card">
+    <div class="template-card-head">
+      <div><h3>${esc(template.name)}</h3><p>${info}</p></div>
+      ${archived?action('restore','Restore','primary'):action('start','Start Workout','primary')}
+    </div>
+    ${archived
+      ?`<details class="template-menu"><summary>View exercises</summary>${plan}</details>${actions}`
+      :`${plan}<details class="template-menu"><summary>Template actions</summary>${actions}</details>`}
+  </article>`;
+}
+function renderArchiveResults(){
+  const query=ui.archiveSearch.trim().toLocaleLowerCase();
+  const lastUsed=new Map();
+  for(const workout of state.workouts){
+    if(workout.status!=='completed'||!workout.templateId)continue;
+    lastUsed.set(workout.templateId,Math.max(lastUsed.get(workout.templateId)||0,sessionTimestamp(workout)));
+  }
+  const matches=state.templates.filter(t=>isArchived(t)&&t.name.toLocaleLowerCase().includes(query));
+  matches.sort((a,b)=>{
+    let order=0;
+    if(ui.archiveSort==='used')order=(lastUsed.get(b.id)||0)-(lastUsed.get(a.id)||0);
+    if(ui.archiveSort==='archived')order=(Date.parse(b.archivedAt)||0)-(Date.parse(a.archivedAt)||0);
+    return order||a.name.localeCompare(b.name,undefined,{sensitivity:'base',numeric:true});
+  });
+  if(!matches.length)return empty(archiveIcon(),'No matching templates','Try a different name or clear your search.',null,null);
+  return `<div class="template-grid">${matches.map(t=>renderTemplateCard(t,lastUsed.get(t.id))).join('')}</div>`;
+}
+function renderTemplateArchive(){
+  const count=state.templates.filter(isArchived).length;
+  const header=`<header class="detail-header">
+    <button type="button" class="detail-back" data-action="back-training" aria-label="Back to Training">‹</button>
+    <div><h1>Template archive</h1><span>${count} archived template${count===1?'':'s'}</span></div>
+  </header>`;
+  if(!count)return header+empty(archiveIcon(),'No archived templates','In Training, open Template actions and choose Archive template. You can restore it here anytime.','back-training','Back to Training');
+  return header+`<div class="archive-filters">
+    <input type="search" id="archive-search" aria-label="Search by template name" placeholder="Search templates" value="${esc(ui.archiveSearch)}">
+    <select id="archive-sort" aria-label="Sort templates by">
+      <option value="archived">Archive date</option>
+      <option value="used" ${ui.archiveSort==='used'?'selected':''}>Last used</option>
+      <option value="name" ${ui.archiveSort==='name'?'selected':''}>Name A–Z</option>
+    </select>
+  </div><div id="archive-results">${renderArchiveResults()}</div>`;
+}
 function renderTraining(){
   const active=activeWorkout();
   const done=doneWorkouts();
-  const templates=state.templates.slice().sort((a,b)=>a.name.localeCompare(b.name));
+  const templates=state.templates.filter(t=>!isArchived(t)).sort((a,b)=>a.name.localeCompare(b.name));
   let html=sectionTop('STRENGTH','Workout','Build reusable routines, train full-screen, and keep every completed session.');
   if(active){
     html+=`<div class="section-title"><h2 class="section-heading">Workout in progress</h2><span class="pill">LIVE SESSION</span></div><div class="card highlight"><div class="value-pair"><div><div class="strong">${esc(active.name||'Workout')}</div><div class="tiny muted" style="margin-top:5px">${active.exercises.length} exercises · autosaved</div></div>${button('resume-workout','Resume ↑','small primary')}</div>${active.exercises.length?`<div class="active-exercise-links">${active.exercises.map(entry=>`<button type="button" class="exercise-link" data-exercise-detail="${esc(entry.exerciseId)}">${esc(entry.name)}</button>`).join('')}</div>`:''}</div>`;
   }
   html+=`<div class="section-title"><h2 class="section-heading">Quick Start</h2></div><div class="card quick-start-card"><p class="subtitle">Start without a template and add exercises as you train.</p>${button('start-workout','Start Empty Workout','primary')}</div>`;
   html+=`<div class="section-title"><h2 class="section-heading">My Templates</h2>${button('create-template','＋ Create Template','small primary')}</div>`;
-  html+=templates.length?`<div class="template-grid">${templates.map(renderTemplateCard).join('')}</div>`:empty('▦','No workout templates','Create your first reusable workout. No examples are added automatically.','create-template','Create template');
+  html+=templates.length?`<div class="template-grid">${templates.map(t=>renderTemplateCard(t)).join('')}</div>`:
+    state.templates.length?empty('▦','No active templates','Restore a template from the archive or create a new one.',null,null):
+    empty('▦','No workout templates','Create your first reusable workout. No examples are added automatically.','create-template','Create template');
+  html+=`<button type="button" class="archive-link" data-action="open-template-archive">
+    ${archiveIcon()} Template archive <span class="pill">${state.templates.length-templates.length}</span><span class="utility-chevron" aria-hidden="true">›</span>
+  </button>`;
   html+=`<div class="section-title"><h2 class="section-heading">Workout history</h2><span class="tiny muted">${done.length} sessions</span></div>`;
   html+=done.length?`<div class="stack">${done.map(historyCard).join('')}</div>`:empty('⌁','No completed workouts','Your workout history will show up here after your first session.',null,null);
   return html;
@@ -201,7 +292,7 @@ function renderExerciseLibrary(){const visible=state.exercises.filter(ex=>ui.exe
 function renderLibrary(){const foods=ui.library==='foods';return sectionTop('YOUR DATABASE','My library','Only the foods and exercises you enter will appear here.')+`<div class="segmented"><button type="button" class="${foods?'active':''}" data-library="foods">Foods (${state.foods.length})</button><button type="button" class="${!foods?'active':''}" data-library="exercises">Exercises (${state.exercises.length})</button></div><div class="section-title"><h2 class="section-heading">${foods?'Saved foods':'Saved exercises'}</h2>${button(foods?'new-food':'new-exercise',foods?'＋ New food':'＋ New exercise','small primary')}</div>`+(foods?renderFoodLibrary():renderExerciseLibrary());}
 function renderSettings(){return sectionTop('YOUR FITNESS','Personal','Manage your goals, bodyweight progress, and personal training preferences.')+`<form id="settings-form" class="stack"><div class="section-title"><h2 class="section-heading">Daily nutrition goals</h2></div><div class="card"><div class="form-grid"><div class="field"><label for="goal-cal">Calories (kcal)</label><input id="goal-cal" name="goalCal" type="number" step="1" min="1" max="20000" value="${esc(state.settings.calorieGoal)}" required></div><div class="field"><label for="goal-protein">Protein (g)</label><input id="goal-protein" name="goalProtein" type="number" step="1" min="1" max="1000" value="${esc(state.settings.proteinGoal)}" required></div></div></div><div class="section-title"><h2 class="section-heading">Weight recommendations</h2></div><div class="card stack"><div class="form-grid"><div class="field"><label for="barbell-increment">Barbell increment (kg)</label><input id="barbell-increment" name="barbellIncrement" type="number" step="0.25" min="0.25" max="100" value="${esc(state.settings.barbellIncrement)}" required></div><div class="field"><label for="other-increment">Dumbbell / machine increment (kg)</label><input id="other-increment" name="otherIncrement" type="number" step="0.25" min="0.25" max="100" value="${esc(state.settings.otherIncrement)}" required></div><div class="field wide"><label for="multi-set-factor">Multiple-set factor</label><input id="multi-set-factor" name="multiSetFactor" type="number" step="0.01" min="0.50" max="1" value="${esc(state.settings.multiSetFactor)}" required><div class="help">Default 0.95. Applied before rounding when a template plans more than one working set.</div></div></div><button type="submit" class="btn primary">Save personal settings</button></div></form>`;}
 function renderAppSettings(){return sectionTop('APP & DATA','App Settings','Manage local backups, browser storage, privacy, and app data.')+`<button type="button" class="app-settings-back" data-action="back-personal" aria-label="Back to Personal"><span aria-hidden="true">‹</span> Back to Personal</button><div class="section-title"><h2 class="section-heading">Backup & restore</h2></div><div class="card stack"><div class="strong">Export a backup</div><p class="subtitle">Download all foods, logs, exercises, templates, workouts, body weights, nutrition completeness, and settings as one JSON file.</p>${button('export','↓ Download backup','primary')}<div class="divider"></div><div class="strong">Import a backup</div><p class="subtitle">Restore an earlier trackbase backup. Importing replaces the data currently on this device.</p><input type="file" id="import-file" accept="application/json,.json" aria-label="Select trackbase backup JSON">${button('import','↑ Restore selected backup','')}</div><div class="section-title"><h2 class="section-heading">Storage & privacy</h2></div><div class="card stack"><div class="strong">Storage information</div><p class="subtitle">Your entries are stored only in this browser's IndexedDB database. No account, analytics, server upload, or pre-loaded food database.</p>${button('keep-storage','Request persistent storage','small ghost')}</div><div class="note">Important: clearing browser/app data, changing website address, or uninstalling the app can remove your records. Export backups regularly. Using the site on a second device does not sync it automatically.</div><div class="section-title danger-title"><h2 class="section-heading">Danger zone</h2></div><div class="card app-danger-zone"><div><strong>Delete all local app data</strong><p class="subtitle">Permanently remove this device's Trackbase data. This remains protected by two confirmations.</p></div>${button('reset','Delete all local app data','danger')}</div>`;}
-function render(){if(ui.workoutExpanded)captureWorkoutScroll();let html;switch(ui.tab){case 'food':html=renderFood();break;case 'training':html=renderTraining();break;case 'library':html=renderLibrary();break;case 'personal':case 'settings':html=renderSettingsWithBodyWeight();break;case 'app-settings':html=renderAppSettings();break;default:html=renderHome();}main.innerHTML=html;document.querySelectorAll('[data-tab]').forEach(b=>{if(b.classList.contains('nav-item')){const selected=b.dataset.tab===ui.tab;b.classList.toggle('selected',selected);b.setAttribute('aria-current',selected?'page':'false');}});renderWorkoutChrome();if(ui.exerciseDetail)renderExerciseDetail();}
+function render(){if(ui.workoutExpanded)captureWorkoutScroll();let html;switch(ui.tab){case 'food':html=renderFood();break;case 'training':html=renderTraining();break;case 'template-archive':html=renderTemplateArchive();break;case 'library':html=renderLibrary();break;case 'personal':case 'settings':html=renderSettingsWithBodyWeight();break;case 'app-settings':html=renderAppSettings();break;default:html=renderHome();}document.body.classList.toggle('archive-open',ui.tab==='template-archive');main.innerHTML=html;document.querySelectorAll('[data-tab]').forEach(b=>{if(b.classList.contains('nav-item')){const selected=b.dataset.tab===ui.tab;b.classList.toggle('selected',selected);b.setAttribute('aria-current',selected?'page':'false');}});renderWorkoutChrome();if(ui.exerciseDetail)renderExerciseDetail();}
 function showDialog(title,formHtml,onSubmit,submitLabel='Save'){closeSelectionPicker();submitDialog=onSubmit;dialogContent.innerHTML=`<div class="dialog-head"><h2 class="dialog-title">${esc(title)}</h2><button type="button" class="dialog-close" aria-label="Close" data-action="close-dialog">×</button></div><form id="entry-form">${formHtml}<p id="dialog-error" class="tiny" style="color:var(--danger);margin:0" role="alert"></p><div class="button-row"><button class="btn ghost" type="button" data-action="close-dialog">Cancel</button><button class="btn primary" type="submit">${esc(submitLabel)}</button></div></form>`;dialog.showModal();}
 function input(label,name,value='',opts=''){return `<div class="field"><label for="m-${name}">${esc(label)}</label><input id="m-${name}" name="${esc(name)}" value="${esc(value)}" ${opts} required></div>`;}
 function foodSummary(food){const unit=foodUnit(food);const base=`Per 100 ${unit}: ${f(food.calPer100)} kcal · ${f(food.proteinPer100)} g protein`;return foodMode(food)==='portion'?`${base} · ${food.portionName||'Portion'}: ${f(food.portionSize)} ${unit}`:`${base} · By weight`;}
@@ -260,13 +351,13 @@ function templateExerciseSnapshot(entry){
 function renderTemplateDraft(){const list=dialog.querySelector('#template-exercise-list');if(!list||!templateDraft)return;if(!templateDraft.exercises.length){list.innerHTML=empty('▦','No exercises added','Search your exercise library and add at least one movement.',null,null);return;}list.innerHTML=templateDraft.exercises.map((entry,index)=>`<article class="template-exercise-editor"><div class="template-editor-head"><div><strong>${index+1}. ${esc(entry.name)}</strong><div class="tiny muted">${esc(exerciseCategory(entry))}</div></div><div class="template-order-actions"><button type="button" class="icon-btn" data-action="move-template-exercise" data-id="${esc(entry.id)}" data-direction="-1" aria-label="Move ${esc(entry.name)} up" ${index===0?'disabled':''}>↑</button><button type="button" class="icon-btn" data-action="move-template-exercise" data-id="${esc(entry.id)}" data-direction="1" aria-label="Move ${esc(entry.name)} down" ${index===templateDraft.exercises.length-1?'disabled':''}>↓</button><button type="button" class="icon-btn" data-action="remove-template-exercise" data-id="${esc(entry.id)}" aria-label="Remove ${esc(entry.name)}">×</button></div></div><div class="template-config-grid"><div class="field"><label>Working sets</label><input type="number" min="1" max="20" step="1" value="${esc(entry.sets)}" data-template-field="sets" data-config-id="${esc(entry.id)}" required></div><div class="field"><label>Minimum reps</label><input type="number" min="1" max="100" step="1" value="${esc(entry.repMin)}" data-template-field="repMin" data-config-id="${esc(entry.id)}" required></div><div class="field"><label>Maximum reps</label><input type="number" min="1" max="100" step="1" value="${esc(entry.repMax)}" data-template-field="repMax" data-config-id="${esc(entry.id)}" required></div></div>${renderTemplateRir(entry,index)}</article>`).join('');}
 function templatePickerAvailable(){const category=dialog.querySelector('#m-template-category');if(!category||!templateDraft)return [];return state.exercises.filter(exercise=>!templateDraft.exercises.some(entry=>entry.exerciseId===exercise.id)&&(category.value==='all'||exercise.category===category.value)).sort((a,b)=>a.name.localeCompare(b.name));}
 function syncTemplateExercisePicker(){const select=dialog.querySelector('#m-template-exercise'),trigger=dialog.querySelector('#m-template-exercise-picker'),help=dialog.querySelector('#template-exercise-help'),add=dialog.querySelector('[data-action="add-template-exercise"]');if(!select||!trigger||!templateDraft)return;const available=templatePickerAvailable(),selected=available.find(exercise=>exercise.id===select.value)||available[0];select.value=selected?.id||'';trigger.disabled=!selected;trigger.innerHTML=pickerTriggerContent(selected?{name:selected.name,secondary:`${exerciseCategory(selected)} · ${equipmentLabel(selected)}`} :null,'No exercises available');if(add)add.disabled=!selected;if(help)help.textContent=available.length?`${available.length} exercise${available.length===1?'':'s'} available. Tap to search and choose.`:'No available exercises in this muscle group.';}
-function openTemplateEditor(id=null){const existing=state.templates.find(template=>template.id===id);templateDraft={editingId:existing?.id||null,exercises:(existing?.exercises||[]).map(entry=>({...structuredClone(entry),id:entry.id||uid()}))};showDialog(existing?'Edit template':'Create template',`<div class="field"><label for="m-template-name">Template name</label><input id="m-template-name" name="templateName" maxlength="80" value="${esc(existing?.name||'')}" placeholder="e.g. Push Day" required></div><div class="template-picker"><div class="form-grid"><div class="field wide"><label for="m-template-category">Muscle group</label><select id="m-template-category">${categoryOptions()}</select></div><div class="field wide"><label for="m-template-exercise-picker">Exercise</label><input type="hidden" id="m-template-exercise"><button type="button" id="m-template-exercise-picker" class="picker-trigger" data-action="pick-template-exercise" aria-haspopup="dialog"></button><div id="template-exercise-help" class="help"></div></div></div><button type="button" class="btn primary" data-action="add-template-exercise">＋ Add exercise</button></div><div id="template-exercise-list" class="template-editor-list"></div>`,async fd=>{readTemplateDraftInputs();const name=String(fd.get('templateName')).trim();if(!name)throw new Error('Enter a template name.');if(!templateDraft.exercises.length)throw new Error('Add at least one exercise.');const now=new Date().toISOString(),snapshot=templateDraft.exercises.map(templateExerciseSnapshot);if(existing)Object.assign(existing,{name,exercises:snapshot,updatedAt:now});else state.templates.push({id:uid(),name,exercises:snapshot,createdAt:now,updatedAt:now});templateDraft=null;await persist();},'Save template');renderTemplateDraft();syncTemplateExercisePicker();}
+function openTemplateEditor(id=null){const existing=state.templates.find(template=>template.id===id);templateDraft={editingId:existing?.id||null,exercises:(existing?.exercises||[]).map(entry=>({...structuredClone(entry),id:entry.id||uid()}))};showDialog(existing?'Edit template':'Create template',`<div class="field"><label for="m-template-name">Template name</label><input id="m-template-name" name="templateName" maxlength="80" value="${esc(existing?.name||'')}" placeholder="e.g. Push Day" required></div><div class="template-picker"><div class="form-grid"><div class="field wide"><label for="m-template-category">Muscle group</label><select id="m-template-category">${categoryOptions()}</select></div><div class="field wide"><label for="m-template-exercise-picker">Exercise</label><input type="hidden" id="m-template-exercise"><button type="button" id="m-template-exercise-picker" class="picker-trigger" data-action="pick-template-exercise" aria-haspopup="dialog"></button><div id="template-exercise-help" class="help"></div></div></div><button type="button" class="btn primary" data-action="add-template-exercise">＋ Add exercise</button></div><div id="template-exercise-list" class="template-editor-list"></div>`,async fd=>{readTemplateDraftInputs();const name=String(fd.get('templateName')).trim();if(!name)throw new Error('Enter a template name.');if(!templateDraft.exercises.length)throw new Error('Add at least one exercise.');const now=new Date().toISOString(),snapshot=templateDraft.exercises.map(templateExerciseSnapshot);if(existing)Object.assign(existing,{name,exercises:snapshot,updatedAt:now});else state.templates.push({id:uid(),archived:false,archivedAt:null,name,exercises:snapshot,createdAt:now,updatedAt:now});templateDraft=null;await persist();},'Save template');renderTemplateDraft();syncTemplateExercisePicker();}
 function addExerciseToTemplate(){if(!templateDraft)return;readTemplateDraftInputs();const select=dialog.querySelector('#m-template-exercise'),exercise=state.exercises.find(item=>item.id===select?.value);if(!exercise||templateDraft.exercises.some(entry=>entry.exerciseId===exercise.id))return;templateDraft.exercises.push({id:uid(),exerciseId:exercise.id,name:exercise.name,category:exercise.category,equipment:exerciseEquipment(exercise),sets:3,repMin:8,repMax:12});renderTemplateDraft();syncTemplateExercisePicker();}
 function moveTemplateExercise(id,direction){if(!templateDraft)return;readTemplateDraftInputs();const index=templateDraft.exercises.findIndex(entry=>entry.id===id),target=index+Number(direction);if(index<0||target<0||target>=templateDraft.exercises.length)return;[templateDraft.exercises[index],templateDraft.exercises[target]]=[templateDraft.exercises[target],templateDraft.exercises[index]];renderTemplateDraft();}
 function removeTemplateExercise(id){if(!templateDraft)return;readTemplateDraftInputs();templateDraft.exercises=templateDraft.exercises.filter(entry=>entry.id!==id);renderTemplateDraft();syncTemplateExercisePicker();}
 async function resolveActiveWorkoutConflict(nextName){const current=activeWorkout();if(!current)return true;if(confirm(`${current.name||'A workout'} is already active. Resume it instead?`)){ui.workoutExpanded=true;markWorkoutHistory();render();return false;}if(!confirm(`Discard ${current.name||'the active workout'} and start ${nextName}?`))return false;state.workouts=state.workouts.filter(workout=>workout.id!==current.id);ui.workoutExpanded=false;ui.workoutScroll=0;clearWorkoutHistoryMarker();await persist();return true;}
 function buildTemplateWorkout(template){const snapshot=template.exercises.map(config=>({...structuredClone(config)})),exercises=snapshot.map(config=>{const definition=state.exercises.find(exercise=>exercise.id===config.exerciseId);return {id:uid(),exerciseId:config.exerciseId,name:config.name,equipment:exerciseEquipment(definition||config),plannedSets:config.sets,repMin:config.repMin,repMax:config.repMax,...rirTarget(config),sets:Array.from({length:config.sets},()=>({id:uid(),kg:'',reps:'',completed:false,setType:'working'}))};});return {id:uid(),name:template.name,templateId:template.id,templateName:template.name,templateSnapshot:snapshot,status:'active',date:today(),startedAt:new Date().toISOString(),exercises};}
-async function startTemplateWorkout(id){const template=state.templates.find(item=>item.id===id);if(!template)return;if(!await resolveActiveWorkoutConflict(template.name))return;state.workouts.push(buildTemplateWorkout(template));ui.workoutExpanded=true;ui.workoutScroll=0;markWorkoutHistory();await persist();render();}
+async function startTemplateWorkout(id){const template=state.templates.find(item=>item.id===id);if(!template||isArchived(template))return;if(!await resolveActiveWorkoutConflict(template.name))return;state.workouts.push(buildTemplateWorkout(template));ui.workoutExpanded=true;ui.workoutScroll=0;markWorkoutHistory();await persist();render();}
 async function startWorkoutDialog(){if(!await resolveActiveWorkoutConflict('an empty workout'))return;showDialog('Start empty workout',`<div class="field"><label for="m-workout-name">Workout name</label><input id="m-workout-name" name="workoutName" maxlength="80" value="Workout" placeholder="e.g. Push Day" required></div><p class="help">Add exercises and working sets after the workout opens.</p>`,async fd=>{const name=String(fd.get('workoutName')).trim();if(!name)throw new Error('Enter a workout name.');state.workouts.push({id:uid(),name,templateId:null,status:'active',date:today(),startedAt:new Date().toISOString(),exercises:[]});ui.workoutExpanded=true;ui.workoutScroll=0;markWorkoutHistory();await persist();},'Start workout');}
 function editExercise(id=null){const ex=state.exercises.find(x=>x.id===id),hasCategory=EXERCISE_CATEGORIES.includes(ex?.category),equipment=exerciseEquipment(ex);showDialog(ex?'Edit exercise':'Add exercise',`<div class="form-grid"><div class="field wide"><label for="m-name">Exercise name</label><input id="m-name" name="name" maxlength="100" placeholder="e.g. Bench press" value="${esc(ex?.name||'')}" required></div><div class="field"><label for="m-category">Primary muscle group</label><select id="m-category" name="category" required><option value="" ${hasCategory?'':'selected'} disabled>Select muscle group</option>${categoryOptions(ex?.category,false)}</select></div><div class="field"><label for="m-equipment">Rounding category</label><select id="m-equipment" name="equipment">${EQUIPMENT_TYPES.map(option=>`<option value="${option.value}" ${equipment===option.value?'selected':''}>${option.label}</option>`).join('')}</select></div></div><p class="help">Equipment controls recommendation rounding only. Sets and target reps belong to workout templates.</p>`,async fd=>{const name=String(fd.get('name')).trim(),category=String(fd.get('category')),selectedEquipment=fd.get('equipment')==='barbell'?'barbell':'other';if(!name)throw new Error('Enter an exercise name.');if(!EXERCISE_CATEGORIES.includes(category))throw new Error('Select a muscle group.');if(ex)Object.assign(ex,{name,category,equipment:selectedEquipment});else state.exercises.push({id:uid(),name,category,equipment:selectedEquipment});await persist();});}
 function workoutPickerAvailable(){const active=activeWorkout(),filter=dialog.querySelector('#m-workout-category');if(!active||!filter)return [];return state.exercises.filter(exercise=>!active.exercises.some(entry=>entry.exerciseId===exercise.id)&&(filter.value==='all'||exercise.category===filter.value)).sort((a,b)=>a.name.localeCompare(b.name));}
@@ -335,6 +426,17 @@ async function handleAction(action,el){
     case 'close-dialog': closeSelectionPicker();dialog.close(); return;
     case 'close-exercise-detail': closeExerciseDetails(); return;
     case 'navigate-training': navigate('training'); return;
+    case 'open-template-archive':
+      ui.archiveSearch='';
+      ui.archiveSort='archived';
+      history.pushState({...history.state,trackbaseArchive:true},'');
+      navigate('template-archive');
+      main.querySelector('.detail-back').focus({preventScroll:true});
+      return;
+    case 'back-training':
+      if(history.state?.trackbaseArchive)history.back();
+      else navigate('training');
+      return;
     case 'open-app-settings': ui.tab='app-settings';markAppSettingsHistory();render();window.scrollTo({top:0,behavior:'instant'});return;
     case 'back-personal': if(history.state?.trackbaseAppSettings)history.back();else navigate('personal');return;
     case 'new-food': editFood(); return;
@@ -348,14 +450,41 @@ async function handleAction(action,el){
     case 'move-template-exercise': moveTemplateExercise(id,el.dataset.direction); return;
     case 'remove-template-exercise': removeTemplateExercise(id); return;
     case 'start-template': await startTemplateWorkout(id); return;
-    case 'duplicate-template': {
+    case 'archive-template':
+    case 'restore-template': {
       const template=state.templates.find(item=>item.id===id);
-      if(template){const now=new Date().toISOString();state.templates.push({id:uid(),name:`${template.name} Copy`,exercises:template.exercises.map(entry=>({...structuredClone(entry),id:uid()})),createdAt:now,updatedAt:now});await persist();render();toast('Template duplicated');}
+      const archive=action==='archive-template';
+      if(!template||isArchived(template)===archive)return;
+      template.archived=archive;
+      template.archivedAt=archive?new Date().toISOString():null;
+      render();
+      if(archive)toast('Template archived',id);
+      else toast('Template restored to Training');
+      await persist();
       return;
     }
-    case 'delete-template':
-      if(confirm('Delete this template? Completed and active workout history will stay.')){state.templates=state.templates.filter(item=>item.id!==id);await persist();render();toast('Template deleted');}
+    case 'duplicate-template': {
+      const template=state.templates.find(item=>item.id===id);
+      if(template){
+        const now=new Date().toISOString();
+        const exercises=template.exercises.map(entry=>({...structuredClone(entry),id:uid()}));
+        state.templates.push({id:uid(),archived:false,archivedAt:null,name:`${template.name} Copy`,exercises,createdAt:now,updatedAt:now});
+        render();
+        toast(isArchived(template)?'Active copy added to Training':'Template duplicated');
+        await persist();
+      }
       return;
+    }
+    case 'delete-template': {
+      const template=state.templates.find(item=>item.id===id);
+      if(template&&confirm(`Permanently delete “${template.name}”? Completed and active workouts will stay.`)){
+        state.templates=state.templates.filter(item=>item.id!==id);
+        render();
+        toast('Template deleted');
+        await persist();
+      }
+      return;
+    }
     case 'quick-food': quickFood(); return;
     case 'log-food': logFood(); return;
     case 'pick-food': {
@@ -505,7 +634,28 @@ document.addEventListener('input',ev=>{if(ev.target.dataset.field)setInputLive(e
 document.addEventListener('pointerover',ev=>{const point=ev.target.closest?.('[data-chart-point]');if(point)showChartPoint(point.dataset.chartPoint,Number(point.dataset.chartIndex));});
 document.addEventListener('focusin',ev=>{const point=ev.target.closest?.('[data-chart-point]');if(point)showChartPoint(point.dataset.chartPoint,Number(point.dataset.chartIndex));});
 document.addEventListener('keydown',ev=>{const point=ev.target.closest?.('[data-chart-point]');if(point&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault();showChartPoint(point.dataset.chartPoint,Number(point.dataset.chartIndex));}});
-window.addEventListener('popstate',()=>{if(ui.workoutExpanded){captureWorkoutScroll();ui.workoutExpanded=false;render();return;}if(ui.tab==='app-settings'){ui.tab='personal';render();window.scrollTo({top:0,behavior:'instant'});}});
+main.addEventListener('input',ev=>{
+  if(ev.target.id!=='archive-search')return;
+  ui.archiveSearch=ev.target.value;
+  main.querySelector('#archive-results').innerHTML=renderArchiveResults();
+});
+main.addEventListener('change',ev=>{
+  if(ev.target.id!=='archive-sort')return;
+  ui.archiveSort=ev.target.value;
+  main.querySelector('#archive-results').innerHTML=renderArchiveResults();
+});
+window.addEventListener('popstate',()=>{
+  if(ui.workoutExpanded){captureWorkoutScroll();ui.workoutExpanded=false;render();return;}
+  if(ui.tab==='template-archive'){
+    if(ui.exerciseDetail)closeExerciseDetails();
+    ui.tab='training';
+    render();
+    main.querySelector('.archive-link').focus({preventScroll:true});
+    return;
+  }
+  if(ui.tab==='training'&&history.state?.trackbaseArchive){navigate('template-archive');return;}
+  if(ui.tab==='app-settings'){ui.tab='personal';render();window.scrollTo({top:0,behavior:'instant'});}
+});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&workoutSaveTimer){clearTimeout(workoutSaveTimer);workoutSaveTimer=null;persist();}});
 document.addEventListener('submit',async ev=>{if(ev.target.id==='settings-form'){ev.preventDefault();const fd=new FormData(ev.target),calorieGoal=Number(fd.get('goalCal')),proteinGoal=Number(fd.get('goalProtein')),barbellIncrement=Number(fd.get('barbellIncrement')),otherIncrement=Number(fd.get('otherIncrement')),multiSetFactor=Number(fd.get('multiSetFactor'));if(!(calorieGoal>0&&proteinGoal>0&&barbellIncrement>0&&otherIncrement>0&&multiSetFactor>=.5&&multiSetFactor<=1)){toast('Check the settings values');return;}Object.assign(state.settings,{calorieGoal,proteinGoal,barbellIncrement,otherIncrement,multiSetFactor});await persist();render();toast('Settings saved');}});
 document.addEventListener('submit',async ev=>{if(ev.target.id==='adaptive-calorie-form'){ev.preventDefault();const target=Number(new FormData(ev.target).get('weeklyWeightTarget'));if(!Number.isFinite(target)||target< -1||target>1){toast('Enter a target between -1.00 and +1.00 kg/week');return;}state.settings.weeklyWeightChangeTarget=Math.round(target*20)/20;await persist();render();toast('Weekly weight target saved');}});
